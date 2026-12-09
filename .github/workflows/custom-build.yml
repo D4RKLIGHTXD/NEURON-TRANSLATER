@@ -38,7 +38,6 @@ jobs:
           app_name = os.getenv('APP_NAME', 'My App')
           app_version = os.getenv('APP_VERSION', '1.0.0')
 
-          # Update AndroidManifest.xml
           manifest_path = 'app/src/main/AndroidManifest.xml'
           tree = ET.parse(manifest_path)
           root = tree.getroot()
@@ -46,7 +45,6 @@ jobs:
           root.set(f'{{{android_ns["android"]}}}label', app_name)
           tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
 
-          # Update build.gradle.kts
           gradle_path = 'app/build.gradle.kts'
           with open(gradle_path, 'r', encoding='utf-8') as f:
               content = f.read()
@@ -60,14 +58,15 @@ jobs:
           APP_VERSION: ${{ github.event.inputs.app_version }}
 
       - name: Inject build icon
-        if: ${{ exists('build-icon.png') }}
         run: |
-          mkdir -p app/src/main/res/mipmap-xxhdpi
-          mkdir -p app/src/main/res/mipmap-xhdpi
-          mkdir -p app/src/main/res/mipmap-hdpi
-          convert build-icon.png -resize 192x192 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          convert build-icon.png -resize 144x144 app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          convert build-icon.png -resize 96x96 app/src/main/res/mipmap-hdpi/ic_launcher.png
+          if [ -f build-icon.png ]; then
+            mkdir -p app/src/main/res/mipmap-xxhdpi
+            mkdir -p app/src/main/res/mipmap-xhdpi
+            mkdir -p app/src/main/res/mipmap-hdpi
+            convert build-icon.png -resize 192x192 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+            convert build-icon.png -resize 144x144 app/src/main/res/mipmap-xhdpi/ic_launcher.png
+            convert build-icon.png -resize 96x96 app/src/main/res/mipmap-hdpi/ic_launcher.png
+          fi
 
       - name: Assemble Debug APK
         run: gradle assembleDebug --no-daemon
