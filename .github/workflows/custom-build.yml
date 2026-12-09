@@ -1,0 +1,79 @@
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'App name'
+        required: true
+        default: 'My App'
+      app_version:
+        description: 'App version'
+        required: true
+        default: '1.0.0'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Patch app name and version
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          import re
+          import os
+
+          app_name = os.getenv('APP_NAME', 'My App')
+          app_version = os.getenv('APP_VERSION', '1.0.0')
+
+          # Update AndroidManifest.xml
+          manifest_path = 'app/src/main/AndroidManifest.xml'
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+          android_ns = {'android': 'http://schemas.android.com/apk/res/android'}
+          root.set(f'{{{android_ns["android"]}}}label', app_name)
+          tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+
+          # Update build.gradle.kts
+          gradle_path = 'app/build.gradle.kts'
+          with open(gradle_path, 'r', encoding='utf-8') as f:
+              content = f.read()
+          content = re.sub(r'versionName\s+"[^"]+"', f'versionName "{app_version}"', content)
+          content = re.sub(r'versionCode\s+\d+', f'versionCode {int(app_version.split(".")[0])}', content)
+          with open(gradle_path, 'w', encoding='utf-8') as f:
+              f.write(content)
+          PY
+        env:
+          APP_NAME: ${{ github.event.inputs.app_name }}
+          APP_VERSION: ${{ github.event.inputs.app_version }}
+
+      - name: Inject build icon
+        if: ${{ exists('build-icon.png') }}
+        run: |
+          mkdir -p app/src/main/res/mipmap-xxhdpi
+          mkdir -p app/src/main/res/mipmap-xhdpi
+          mkdir -p app/src/main/res/mipmap-hdpi
+          convert build-icon.png -resize 192x192 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          convert build-icon.png -resize 144x144 app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          convert build-icon.png -resize 96x96 app/src/main/res/mipmap-hdpi/ic_launcher.png
+
+      - name: Assemble Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.app_name || 'My App' }}
+          path: app/build/outputs/apk/debug/app-debug.apk
