@@ -79,25 +79,4 @@ class MainActivity : AppCompatActivity() {
             .add("target", targetLang)
             .add("format", "html")
             .apply {
-                if (apiKey.isNotEmpty()) add("api_key", apiKey)
-            }
-            .build()
-
-        val request = Request.Builder()
-            .url(translateEndpoint)
-            .post(requestBody)
-            .build()
-
-        return try {
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                html
-            } else {
-                val json = JSONObject(response.body!!.string())
-                json.getString("translatedText")
-            }
-        } catch (e: IOException) {
-            html
-        }
-    }
-}
+                if (apiKey.isNotEmpty())
